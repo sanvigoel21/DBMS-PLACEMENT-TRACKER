@@ -13,6 +13,12 @@ import {
 
 const router: IRouter = Router();
 
+type StudentRow = typeof studentsTable.$inferSelect;
+const normalizeStudent = (s: StudentRow) => ({
+  ...s,
+  cgpa: s.cgpa != null ? parseFloat(s.cgpa) : null,
+});
+
 const appFlatSelect = {
   id: applicationsTable.id,
   studentId: applicationsTable.studentId,
@@ -76,7 +82,7 @@ router.get("/students", async (req, res): Promise<void> => {
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(studentsTable.createdAt);
 
-  res.json(students);
+  res.json(students.map(normalizeStudent));
 });
 
 router.post("/students", async (req, res): Promise<void> => {
@@ -99,7 +105,7 @@ router.post("/students", async (req, res): Promise<void> => {
     placementStatus: (data.placementStatus ?? "unplaced") as "placed" | "unplaced" | "in_progress",
   }).returning();
 
-  res.status(201).json(student);
+  res.status(201).json(normalizeStudent(student));
 });
 
 router.get("/students/:id", async (req, res): Promise<void> => {
@@ -115,7 +121,7 @@ router.get("/students/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(student);
+  res.json(normalizeStudent(student));
 });
 
 router.put("/students/:id", async (req, res): Promise<void> => {
@@ -149,7 +155,7 @@ router.put("/students/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(student);
+  res.json(normalizeStudent(student));
 });
 
 router.delete("/students/:id", async (req, res): Promise<void> => {
