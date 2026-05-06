@@ -10,6 +10,17 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: students
+    description: Student management
+  - name: companies
+    description: Company management
+  - name: opportunities
+    description: Internship and job opportunity management
+  - name: applications
+    description: Application tracking
+  - name: dashboard
+    description: Dashboard statistics and summaries
+
 paths:
   /healthz:
     get:
@@ -24,6 +35,511 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── Dashboard ──────────────────────────────────────────────────────────────
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard statistics
+      description: Returns aggregate placement statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/application-pipeline:
+    get:
+      operationId: getApplicationPipeline
+      tags: [dashboard]
+      summary: Get application pipeline breakdown
+      description: Returns count of applications grouped by status
+      responses:
+        "200":
+          description: Pipeline data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PipelineStage"
+
+  /dashboard/recent-applications:
+    get:
+      operationId: getRecentApplications
+      tags: [dashboard]
+      summary: Get recent applications
+      description: Returns the 10 most recent applications with student and opportunity details
+      responses:
+        "200":
+          description: Recent applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationDetail"
+
+  # ── Students ────────────────────────────────────────────────────────────────
+  /students:
+    get:
+      operationId: listStudents
+      tags: [students]
+      summary: List all students
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search by name, email or department
+        - name: placementStatus
+          in: query
+          schema:
+            type: string
+            enum: [placed, unplaced, in_progress]
+          description: Filter by placement status
+        - name: department
+          in: query
+          schema:
+            type: string
+          description: Filter by department
+      responses:
+        "200":
+          description: List of students
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Student"
+    post:
+      operationId: createStudent
+      tags: [students]
+      summary: Create a new student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudentBody"
+      responses:
+        "201":
+          description: Created student
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+
+  /students/{id}:
+    get:
+      operationId: getStudent
+      tags: [students]
+      summary: Get student by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Student details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+        "404":
+          description: Not found
+    put:
+      operationId: updateStudent
+      tags: [students]
+      summary: Update student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStudentBody"
+      responses:
+        "200":
+          description: Updated student
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+    delete:
+      operationId: deleteStudent
+      tags: [students]
+      summary: Delete student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /students/{id}/applications:
+    get:
+      operationId: getStudentApplications
+      tags: [students]
+      summary: Get all applications for a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Applications for this student
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationDetail"
+
+  # ── Companies ───────────────────────────────────────────────────────────────
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [companies]
+      summary: List all companies
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search by name or industry
+      responses:
+        "200":
+          description: List of companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Company"
+    post:
+      operationId: createCompany
+      tags: [companies]
+      summary: Create a new company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCompanyBody"
+      responses:
+        "201":
+          description: Created company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+
+  /companies/{id}:
+    get:
+      operationId: getCompany
+      tags: [companies]
+      summary: Get company by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Company details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Not found
+    put:
+      operationId: updateCompany
+      tags: [companies]
+      summary: Update company
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCompanyBody"
+      responses:
+        "200":
+          description: Updated company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+    delete:
+      operationId: deleteCompany
+      tags: [companies]
+      summary: Delete company
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /companies/{id}/opportunities:
+    get:
+      operationId: getCompanyOpportunities
+      tags: [companies]
+      summary: Get all opportunities for a company
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Opportunities for this company
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpportunityDetail"
+
+  # ── Opportunities ────────────────────────────────────────────────────────────
+  /opportunities:
+    get:
+      operationId: listOpportunities
+      tags: [opportunities]
+      summary: List all opportunities
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search by role title or company name
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [internship, full_time]
+          description: Filter by opportunity type
+        - name: companyId
+          in: query
+          schema:
+            type: integer
+          description: Filter by company
+      responses:
+        "200":
+          description: List of opportunities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpportunityDetail"
+    post:
+      operationId: createOpportunity
+      tags: [opportunities]
+      summary: Create a new opportunity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOpportunityBody"
+      responses:
+        "201":
+          description: Created opportunity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityDetail"
+
+  /opportunities/{id}:
+    get:
+      operationId: getOpportunity
+      tags: [opportunities]
+      summary: Get opportunity by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Opportunity details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityDetail"
+        "404":
+          description: Not found
+    put:
+      operationId: updateOpportunity
+      tags: [opportunities]
+      summary: Update opportunity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOpportunityBody"
+      responses:
+        "200":
+          description: Updated opportunity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityDetail"
+    delete:
+      operationId: deleteOpportunity
+      tags: [opportunities]
+      summary: Delete opportunity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── Applications ─────────────────────────────────────────────────────────────
+  /applications:
+    get:
+      operationId: listApplications
+      tags: [applications]
+      summary: List all applications
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [applied, shortlisted, interviewed, selected, rejected]
+          description: Filter by application status
+        - name: studentId
+          in: query
+          schema:
+            type: integer
+        - name: opportunityId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationDetail"
+    post:
+      operationId: createApplication
+      tags: [applications]
+      summary: Create a new application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApplicationBody"
+      responses:
+        "201":
+          description: Created application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+
+  /applications/{id}:
+    get:
+      operationId: getApplication
+      tags: [applications]
+      summary: Get application by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Application detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+        "404":
+          description: Not found
+    put:
+      operationId: updateApplication
+      tags: [applications]
+      summary: Update application (status, notes)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateApplicationBody"
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+    delete:
+      operationId: deleteApplication
+      tags: [applications]
+      summary: Delete application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +550,404 @@ components:
       required:
         - status
 
+    # ── Dashboard ──────────────────────────────────────────────────────────────
+    DashboardStats:
+      type: object
+      properties:
+        totalStudents:
+          type: integer
+        placedStudents:
+          type: integer
+        activeOpportunities:
+          type: integer
+        totalApplications:
+          type: integer
+        internshipApplications:
+          type: integer
+        fullTimeApplications:
+          type: integer
+        placementRate:
+          type: number
+      required:
+        - totalStudents
+        - placedStudents
+        - activeOpportunities
+        - totalApplications
+        - internshipApplications
+        - fullTimeApplications
+        - placementRate
+
+    PipelineStage:
+      type: object
+      properties:
+        status:
+          type: string
+        count:
+          type: integer
+      required:
+        - status
+        - count
+
+    # ── Student ────────────────────────────────────────────────────────────────
+    Student:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        degree:
+          type: string
+        department:
+          type: string
+        graduationYear:
+          type: integer
+        cgpa:
+          type: number
+          nullable: true
+        resumeLink:
+          type: string
+          nullable: true
+        placementStatus:
+          type: string
+          enum: [placed, unplaced, in_progress]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - email
+        - degree
+        - department
+        - graduationYear
+        - placementStatus
+        - createdAt
+        - updatedAt
+
+    CreateStudentBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        degree:
+          type: string
+        department:
+          type: string
+        graduationYear:
+          type: integer
+        cgpa:
+          type: number
+          nullable: true
+        resumeLink:
+          type: string
+          nullable: true
+        placementStatus:
+          type: string
+          enum: [placed, unplaced, in_progress]
+          default: unplaced
+      required:
+        - name
+        - email
+        - degree
+        - department
+        - graduationYear
+
+    UpdateStudentBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        degree:
+          type: string
+        department:
+          type: string
+        graduationYear:
+          type: integer
+        cgpa:
+          type: number
+          nullable: true
+        resumeLink:
+          type: string
+          nullable: true
+        placementStatus:
+          type: string
+          enum: [placed, unplaced, in_progress]
+
+    # ── Company ────────────────────────────────────────────────────────────────
+    Company:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        industry:
+          type: string
+        website:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        hrContactName:
+          type: string
+          nullable: true
+        hrContactEmail:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - industry
+        - createdAt
+        - updatedAt
+
+    CreateCompanyBody:
+      type: object
+      properties:
+        name:
+          type: string
+        industry:
+          type: string
+        website:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        hrContactName:
+          type: string
+          nullable: true
+        hrContactEmail:
+          type: string
+          nullable: true
+      required:
+        - name
+        - industry
+
+    UpdateCompanyBody:
+      type: object
+      properties:
+        name:
+          type: string
+        industry:
+          type: string
+        website:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        hrContactName:
+          type: string
+          nullable: true
+        hrContactEmail:
+          type: string
+          nullable: true
+
+    # ── Opportunity ────────────────────────────────────────────────────────────
+    Opportunity:
+      type: object
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        roleTitle:
+          type: string
+        type:
+          type: string
+          enum: [internship, full_time]
+        package:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        applicationDeadline:
+          type: string
+          format: date
+          nullable: true
+        eligibilityCriteria:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - companyId
+        - roleTitle
+        - type
+        - createdAt
+        - updatedAt
+
+    OpportunityDetail:
+      allOf:
+        - $ref: "#/components/schemas/Opportunity"
+        - type: object
+          properties:
+            company:
+              $ref: "#/components/schemas/Company"
+          required:
+            - company
+
+    CreateOpportunityBody:
+      type: object
+      properties:
+        companyId:
+          type: integer
+        roleTitle:
+          type: string
+        type:
+          type: string
+          enum: [internship, full_time]
+        package:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        applicationDeadline:
+          type: string
+          format: date
+          nullable: true
+        eligibilityCriteria:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+      required:
+        - companyId
+        - roleTitle
+        - type
+
+    UpdateOpportunityBody:
+      type: object
+      properties:
+        companyId:
+          type: integer
+        roleTitle:
+          type: string
+        type:
+          type: string
+          enum: [internship, full_time]
+        package:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        applicationDeadline:
+          type: string
+          format: date
+          nullable: true
+        eligibilityCriteria:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+
+    # ── Application ────────────────────────────────────────────────────────────
+    Application:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        opportunityId:
+          type: integer
+        status:
+          type: string
+          enum: [applied, shortlisted, interviewed, selected, rejected]
+        appliedAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - studentId
+        - opportunityId
+        - status
+        - appliedAt
+        - updatedAt
+
+    ApplicationDetail:
+      allOf:
+        - $ref: "#/components/schemas/Application"
+        - type: object
+          properties:
+            student:
+              $ref: "#/components/schemas/Student"
+            opportunity:
+              $ref: "#/components/schemas/OpportunityDetail"
+          required:
+            - student
+            - opportunity
+
+    CreateApplicationBody:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        opportunityId:
+          type: integer
+        status:
+          type: string
+          enum: [applied, shortlisted, interviewed, selected, rejected]
+          default: applied
+        notes:
+          type: string
+          nullable: true
+      required:
+        - studentId
+        - opportunityId
+
+    UpdateApplicationBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [applied, shortlisted, interviewed, selected, rejected]
+        notes:
+          type: string
+          nullable: true

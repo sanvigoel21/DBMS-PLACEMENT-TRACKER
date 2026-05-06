@@ -14,3 +14,814 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Returns aggregate placement statistics
+ * @summary Get dashboard statistics
+ */
+export const GetDashboardStatsResponse = zod.object({
+  totalStudents: zod.number(),
+  placedStudents: zod.number(),
+  activeOpportunities: zod.number(),
+  totalApplications: zod.number(),
+  internshipApplications: zod.number(),
+  fullTimeApplications: zod.number(),
+  placementRate: zod.number(),
+});
+
+/**
+ * Returns count of applications grouped by status
+ * @summary Get application pipeline breakdown
+ */
+export const GetApplicationPipelineResponseItem = zod.object({
+  status: zod.string(),
+  count: zod.number(),
+});
+export const GetApplicationPipelineResponse = zod.array(
+  GetApplicationPipelineResponseItem,
+);
+
+/**
+ * Returns the 10 most recent applications with student and opportunity details
+ * @summary Get recent applications
+ */
+export const GetRecentApplicationsResponseItem = zod
+  .object({
+    id: zod.number(),
+    studentId: zod.number(),
+    opportunityId: zod.number(),
+    status: zod.enum([
+      "applied",
+      "shortlisted",
+      "interviewed",
+      "selected",
+      "rejected",
+    ]),
+    appliedAt: zod.coerce.date(),
+    notes: zod.string().nullish(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      student: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        email: zod.string(),
+        phone: zod.string().nullish(),
+        degree: zod.string(),
+        department: zod.string(),
+        graduationYear: zod.number(),
+        cgpa: zod.number().nullish(),
+        resumeLink: zod.string().nullish(),
+        placementStatus: zod.enum(["placed", "unplaced", "in_progress"]),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+      opportunity: zod
+        .object({
+          id: zod.number(),
+          companyId: zod.number(),
+          roleTitle: zod.string(),
+          type: zod.enum(["internship", "full_time"]),
+          package: zod.string().nullish(),
+          location: zod.string().nullish(),
+          applicationDeadline: zod.coerce.date().nullish(),
+          eligibilityCriteria: zod.string().nullish(),
+          description: zod.string().nullish(),
+          createdAt: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+        })
+        .and(
+          zod.object({
+            company: zod.object({
+              id: zod.number(),
+              name: zod.string(),
+              industry: zod.string(),
+              website: zod.string().nullish(),
+              location: zod.string().nullish(),
+              hrContactName: zod.string().nullish(),
+              hrContactEmail: zod.string().nullish(),
+              createdAt: zod.coerce.date(),
+              updatedAt: zod.coerce.date(),
+            }),
+          }),
+        ),
+    }),
+  );
+export const GetRecentApplicationsResponse = zod.array(
+  GetRecentApplicationsResponseItem,
+);
+
+/**
+ * @summary List all students
+ */
+export const ListStudentsQueryParams = zod.object({
+  search: zod.coerce
+    .string()
+    .optional()
+    .describe("Search by name, email or department"),
+  placementStatus: zod
+    .enum(["placed", "unplaced", "in_progress"])
+    .optional()
+    .describe("Filter by placement status"),
+  department: zod.coerce.string().optional().describe("Filter by department"),
+});
+
+export const ListStudentsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  degree: zod.string(),
+  department: zod.string(),
+  graduationYear: zod.number(),
+  cgpa: zod.number().nullish(),
+  resumeLink: zod.string().nullish(),
+  placementStatus: zod.enum(["placed", "unplaced", "in_progress"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListStudentsResponse = zod.array(ListStudentsResponseItem);
+
+/**
+ * @summary Create a new student
+ */
+export const createStudentBodyPlacementStatusDefault = `unplaced`;
+
+export const CreateStudentBody = zod.object({
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  degree: zod.string(),
+  department: zod.string(),
+  graduationYear: zod.number(),
+  cgpa: zod.number().nullish(),
+  resumeLink: zod.string().nullish(),
+  placementStatus: zod
+    .enum(["placed", "unplaced", "in_progress"])
+    .default(createStudentBodyPlacementStatusDefault),
+});
+
+/**
+ * @summary Get student by ID
+ */
+export const GetStudentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetStudentResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  degree: zod.string(),
+  department: zod.string(),
+  graduationYear: zod.number(),
+  cgpa: zod.number().nullish(),
+  resumeLink: zod.string().nullish(),
+  placementStatus: zod.enum(["placed", "unplaced", "in_progress"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update student
+ */
+export const UpdateStudentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateStudentBody = zod.object({
+  name: zod.string().optional(),
+  email: zod.string().optional(),
+  phone: zod.string().nullish(),
+  degree: zod.string().optional(),
+  department: zod.string().optional(),
+  graduationYear: zod.number().optional(),
+  cgpa: zod.number().nullish(),
+  resumeLink: zod.string().nullish(),
+  placementStatus: zod.enum(["placed", "unplaced", "in_progress"]).optional(),
+});
+
+export const UpdateStudentResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  degree: zod.string(),
+  department: zod.string(),
+  graduationYear: zod.number(),
+  cgpa: zod.number().nullish(),
+  resumeLink: zod.string().nullish(),
+  placementStatus: zod.enum(["placed", "unplaced", "in_progress"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete student
+ */
+export const DeleteStudentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get all applications for a student
+ */
+export const GetStudentApplicationsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetStudentApplicationsResponseItem = zod
+  .object({
+    id: zod.number(),
+    studentId: zod.number(),
+    opportunityId: zod.number(),
+    status: zod.enum([
+      "applied",
+      "shortlisted",
+      "interviewed",
+      "selected",
+      "rejected",
+    ]),
+    appliedAt: zod.coerce.date(),
+    notes: zod.string().nullish(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      student: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        email: zod.string(),
+        phone: zod.string().nullish(),
+        degree: zod.string(),
+        department: zod.string(),
+        graduationYear: zod.number(),
+        cgpa: zod.number().nullish(),
+        resumeLink: zod.string().nullish(),
+        placementStatus: zod.enum(["placed", "unplaced", "in_progress"]),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+      opportunity: zod
+        .object({
+          id: zod.number(),
+          companyId: zod.number(),
+          roleTitle: zod.string(),
+          type: zod.enum(["internship", "full_time"]),
+          package: zod.string().nullish(),
+          location: zod.string().nullish(),
+          applicationDeadline: zod.coerce.date().nullish(),
+          eligibilityCriteria: zod.string().nullish(),
+          description: zod.string().nullish(),
+          createdAt: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+        })
+        .and(
+          zod.object({
+            company: zod.object({
+              id: zod.number(),
+              name: zod.string(),
+              industry: zod.string(),
+              website: zod.string().nullish(),
+              location: zod.string().nullish(),
+              hrContactName: zod.string().nullish(),
+              hrContactEmail: zod.string().nullish(),
+              createdAt: zod.coerce.date(),
+              updatedAt: zod.coerce.date(),
+            }),
+          }),
+        ),
+    }),
+  );
+export const GetStudentApplicationsResponse = zod.array(
+  GetStudentApplicationsResponseItem,
+);
+
+/**
+ * @summary List all companies
+ */
+export const ListCompaniesQueryParams = zod.object({
+  search: zod.coerce.string().optional().describe("Search by name or industry"),
+});
+
+export const ListCompaniesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  industry: zod.string(),
+  website: zod.string().nullish(),
+  location: zod.string().nullish(),
+  hrContactName: zod.string().nullish(),
+  hrContactEmail: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem);
+
+/**
+ * @summary Create a new company
+ */
+export const CreateCompanyBody = zod.object({
+  name: zod.string(),
+  industry: zod.string(),
+  website: zod.string().nullish(),
+  location: zod.string().nullish(),
+  hrContactName: zod.string().nullish(),
+  hrContactEmail: zod.string().nullish(),
+});
+
+/**
+ * @summary Get company by ID
+ */
+export const GetCompanyParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetCompanyResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  industry: zod.string(),
+  website: zod.string().nullish(),
+  location: zod.string().nullish(),
+  hrContactName: zod.string().nullish(),
+  hrContactEmail: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update company
+ */
+export const UpdateCompanyParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateCompanyBody = zod.object({
+  name: zod.string().optional(),
+  industry: zod.string().optional(),
+  website: zod.string().nullish(),
+  location: zod.string().nullish(),
+  hrContactName: zod.string().nullish(),
+  hrContactEmail: zod.string().nullish(),
+});
+
+export const UpdateCompanyResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  industry: zod.string(),
+  website: zod.string().nullish(),
+  location: zod.string().nullish(),
+  hrContactName: zod.string().nullish(),
+  hrContactEmail: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete company
+ */
+export const DeleteCompanyParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get all opportunities for a company
+ */
+export const GetCompanyOpportunitiesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetCompanyOpportunitiesResponseItem = zod
+  .object({
+    id: zod.number(),
+    companyId: zod.number(),
+    roleTitle: zod.string(),
+    type: zod.enum(["internship", "full_time"]),
+    package: zod.string().nullish(),
+    location: zod.string().nullish(),
+    applicationDeadline: zod.coerce.date().nullish(),
+    eligibilityCriteria: zod.string().nullish(),
+    description: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      company: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        industry: zod.string(),
+        website: zod.string().nullish(),
+        location: zod.string().nullish(),
+        hrContactName: zod.string().nullish(),
+        hrContactEmail: zod.string().nullish(),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+    }),
+  );
+export const GetCompanyOpportunitiesResponse = zod.array(
+  GetCompanyOpportunitiesResponseItem,
+);
+
+/**
+ * @summary List all opportunities
+ */
+export const ListOpportunitiesQueryParams = zod.object({
+  search: zod.coerce
+    .string()
+    .optional()
+    .describe("Search by role title or company name"),
+  type: zod
+    .enum(["internship", "full_time"])
+    .optional()
+    .describe("Filter by opportunity type"),
+  companyId: zod.coerce.number().optional().describe("Filter by company"),
+});
+
+export const ListOpportunitiesResponseItem = zod
+  .object({
+    id: zod.number(),
+    companyId: zod.number(),
+    roleTitle: zod.string(),
+    type: zod.enum(["internship", "full_time"]),
+    package: zod.string().nullish(),
+    location: zod.string().nullish(),
+    applicationDeadline: zod.coerce.date().nullish(),
+    eligibilityCriteria: zod.string().nullish(),
+    description: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      company: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        industry: zod.string(),
+        website: zod.string().nullish(),
+        location: zod.string().nullish(),
+        hrContactName: zod.string().nullish(),
+        hrContactEmail: zod.string().nullish(),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+    }),
+  );
+export const ListOpportunitiesResponse = zod.array(
+  ListOpportunitiesResponseItem,
+);
+
+/**
+ * @summary Create a new opportunity
+ */
+export const CreateOpportunityBody = zod.object({
+  companyId: zod.number(),
+  roleTitle: zod.string(),
+  type: zod.enum(["internship", "full_time"]),
+  package: zod.string().nullish(),
+  location: zod.string().nullish(),
+  applicationDeadline: zod.coerce.date().nullish(),
+  eligibilityCriteria: zod.string().nullish(),
+  description: zod.string().nullish(),
+});
+
+/**
+ * @summary Get opportunity by ID
+ */
+export const GetOpportunityParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetOpportunityResponse = zod
+  .object({
+    id: zod.number(),
+    companyId: zod.number(),
+    roleTitle: zod.string(),
+    type: zod.enum(["internship", "full_time"]),
+    package: zod.string().nullish(),
+    location: zod.string().nullish(),
+    applicationDeadline: zod.coerce.date().nullish(),
+    eligibilityCriteria: zod.string().nullish(),
+    description: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      company: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        industry: zod.string(),
+        website: zod.string().nullish(),
+        location: zod.string().nullish(),
+        hrContactName: zod.string().nullish(),
+        hrContactEmail: zod.string().nullish(),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+    }),
+  );
+
+/**
+ * @summary Update opportunity
+ */
+export const UpdateOpportunityParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateOpportunityBody = zod.object({
+  companyId: zod.number().optional(),
+  roleTitle: zod.string().optional(),
+  type: zod.enum(["internship", "full_time"]).optional(),
+  package: zod.string().nullish(),
+  location: zod.string().nullish(),
+  applicationDeadline: zod.coerce.date().nullish(),
+  eligibilityCriteria: zod.string().nullish(),
+  description: zod.string().nullish(),
+});
+
+export const UpdateOpportunityResponse = zod
+  .object({
+    id: zod.number(),
+    companyId: zod.number(),
+    roleTitle: zod.string(),
+    type: zod.enum(["internship", "full_time"]),
+    package: zod.string().nullish(),
+    location: zod.string().nullish(),
+    applicationDeadline: zod.coerce.date().nullish(),
+    eligibilityCriteria: zod.string().nullish(),
+    description: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      company: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        industry: zod.string(),
+        website: zod.string().nullish(),
+        location: zod.string().nullish(),
+        hrContactName: zod.string().nullish(),
+        hrContactEmail: zod.string().nullish(),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+    }),
+  );
+
+/**
+ * @summary Delete opportunity
+ */
+export const DeleteOpportunityParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary List all applications
+ */
+export const ListApplicationsQueryParams = zod.object({
+  status: zod
+    .enum(["applied", "shortlisted", "interviewed", "selected", "rejected"])
+    .optional()
+    .describe("Filter by application status"),
+  studentId: zod.coerce.number().optional(),
+  opportunityId: zod.coerce.number().optional(),
+});
+
+export const ListApplicationsResponseItem = zod
+  .object({
+    id: zod.number(),
+    studentId: zod.number(),
+    opportunityId: zod.number(),
+    status: zod.enum([
+      "applied",
+      "shortlisted",
+      "interviewed",
+      "selected",
+      "rejected",
+    ]),
+    appliedAt: zod.coerce.date(),
+    notes: zod.string().nullish(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      student: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        email: zod.string(),
+        phone: zod.string().nullish(),
+        degree: zod.string(),
+        department: zod.string(),
+        graduationYear: zod.number(),
+        cgpa: zod.number().nullish(),
+        resumeLink: zod.string().nullish(),
+        placementStatus: zod.enum(["placed", "unplaced", "in_progress"]),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+      opportunity: zod
+        .object({
+          id: zod.number(),
+          companyId: zod.number(),
+          roleTitle: zod.string(),
+          type: zod.enum(["internship", "full_time"]),
+          package: zod.string().nullish(),
+          location: zod.string().nullish(),
+          applicationDeadline: zod.coerce.date().nullish(),
+          eligibilityCriteria: zod.string().nullish(),
+          description: zod.string().nullish(),
+          createdAt: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+        })
+        .and(
+          zod.object({
+            company: zod.object({
+              id: zod.number(),
+              name: zod.string(),
+              industry: zod.string(),
+              website: zod.string().nullish(),
+              location: zod.string().nullish(),
+              hrContactName: zod.string().nullish(),
+              hrContactEmail: zod.string().nullish(),
+              createdAt: zod.coerce.date(),
+              updatedAt: zod.coerce.date(),
+            }),
+          }),
+        ),
+    }),
+  );
+export const ListApplicationsResponse = zod.array(ListApplicationsResponseItem);
+
+/**
+ * @summary Create a new application
+ */
+export const createApplicationBodyStatusDefault = `applied`;
+
+export const CreateApplicationBody = zod.object({
+  studentId: zod.number(),
+  opportunityId: zod.number(),
+  status: zod
+    .enum(["applied", "shortlisted", "interviewed", "selected", "rejected"])
+    .default(createApplicationBodyStatusDefault),
+  notes: zod.string().nullish(),
+});
+
+/**
+ * @summary Get application by ID
+ */
+export const GetApplicationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetApplicationResponse = zod
+  .object({
+    id: zod.number(),
+    studentId: zod.number(),
+    opportunityId: zod.number(),
+    status: zod.enum([
+      "applied",
+      "shortlisted",
+      "interviewed",
+      "selected",
+      "rejected",
+    ]),
+    appliedAt: zod.coerce.date(),
+    notes: zod.string().nullish(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      student: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        email: zod.string(),
+        phone: zod.string().nullish(),
+        degree: zod.string(),
+        department: zod.string(),
+        graduationYear: zod.number(),
+        cgpa: zod.number().nullish(),
+        resumeLink: zod.string().nullish(),
+        placementStatus: zod.enum(["placed", "unplaced", "in_progress"]),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+      opportunity: zod
+        .object({
+          id: zod.number(),
+          companyId: zod.number(),
+          roleTitle: zod.string(),
+          type: zod.enum(["internship", "full_time"]),
+          package: zod.string().nullish(),
+          location: zod.string().nullish(),
+          applicationDeadline: zod.coerce.date().nullish(),
+          eligibilityCriteria: zod.string().nullish(),
+          description: zod.string().nullish(),
+          createdAt: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+        })
+        .and(
+          zod.object({
+            company: zod.object({
+              id: zod.number(),
+              name: zod.string(),
+              industry: zod.string(),
+              website: zod.string().nullish(),
+              location: zod.string().nullish(),
+              hrContactName: zod.string().nullish(),
+              hrContactEmail: zod.string().nullish(),
+              createdAt: zod.coerce.date(),
+              updatedAt: zod.coerce.date(),
+            }),
+          }),
+        ),
+    }),
+  );
+
+/**
+ * @summary Update application (status, notes)
+ */
+export const UpdateApplicationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateApplicationBody = zod.object({
+  status: zod
+    .enum(["applied", "shortlisted", "interviewed", "selected", "rejected"])
+    .optional(),
+  notes: zod.string().nullish(),
+});
+
+export const UpdateApplicationResponse = zod
+  .object({
+    id: zod.number(),
+    studentId: zod.number(),
+    opportunityId: zod.number(),
+    status: zod.enum([
+      "applied",
+      "shortlisted",
+      "interviewed",
+      "selected",
+      "rejected",
+    ]),
+    appliedAt: zod.coerce.date(),
+    notes: zod.string().nullish(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      student: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        email: zod.string(),
+        phone: zod.string().nullish(),
+        degree: zod.string(),
+        department: zod.string(),
+        graduationYear: zod.number(),
+        cgpa: zod.number().nullish(),
+        resumeLink: zod.string().nullish(),
+        placementStatus: zod.enum(["placed", "unplaced", "in_progress"]),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+      opportunity: zod
+        .object({
+          id: zod.number(),
+          companyId: zod.number(),
+          roleTitle: zod.string(),
+          type: zod.enum(["internship", "full_time"]),
+          package: zod.string().nullish(),
+          location: zod.string().nullish(),
+          applicationDeadline: zod.coerce.date().nullish(),
+          eligibilityCriteria: zod.string().nullish(),
+          description: zod.string().nullish(),
+          createdAt: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+        })
+        .and(
+          zod.object({
+            company: zod.object({
+              id: zod.number(),
+              name: zod.string(),
+              industry: zod.string(),
+              website: zod.string().nullish(),
+              location: zod.string().nullish(),
+              hrContactName: zod.string().nullish(),
+              hrContactEmail: zod.string().nullish(),
+              createdAt: zod.coerce.date(),
+              updatedAt: zod.coerce.date(),
+            }),
+          }),
+        ),
+    }),
+  );
+
+/**
+ * @summary Delete application
+ */
+export const DeleteApplicationParams = zod.object({
+  id: zod.coerce.number(),
+});

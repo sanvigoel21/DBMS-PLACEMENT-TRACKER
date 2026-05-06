@@ -8,3 +8,312 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface DashboardStats {
+  totalStudents: number;
+  placedStudents: number;
+  activeOpportunities: number;
+  totalApplications: number;
+  internshipApplications: number;
+  fullTimeApplications: number;
+  placementRate: number;
+}
+
+export interface PipelineStage {
+  status: string;
+  count: number;
+}
+
+export type StudentPlacementStatus =
+  (typeof StudentPlacementStatus)[keyof typeof StudentPlacementStatus];
+
+export const StudentPlacementStatus = {
+  placed: "placed",
+  unplaced: "unplaced",
+  in_progress: "in_progress",
+} as const;
+
+export interface Student {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  degree: string;
+  department: string;
+  graduationYear: number;
+  cgpa?: number | null;
+  resumeLink?: string | null;
+  placementStatus: StudentPlacementStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CreateStudentBodyPlacementStatus =
+  (typeof CreateStudentBodyPlacementStatus)[keyof typeof CreateStudentBodyPlacementStatus];
+
+export const CreateStudentBodyPlacementStatus = {
+  placed: "placed",
+  unplaced: "unplaced",
+  in_progress: "in_progress",
+} as const;
+
+export interface CreateStudentBody {
+  name: string;
+  email: string;
+  phone?: string | null;
+  degree: string;
+  department: string;
+  graduationYear: number;
+  cgpa?: number | null;
+  resumeLink?: string | null;
+  placementStatus?: CreateStudentBodyPlacementStatus;
+}
+
+export type UpdateStudentBodyPlacementStatus =
+  (typeof UpdateStudentBodyPlacementStatus)[keyof typeof UpdateStudentBodyPlacementStatus];
+
+export const UpdateStudentBodyPlacementStatus = {
+  placed: "placed",
+  unplaced: "unplaced",
+  in_progress: "in_progress",
+} as const;
+
+export interface UpdateStudentBody {
+  name?: string;
+  email?: string;
+  phone?: string | null;
+  degree?: string;
+  department?: string;
+  graduationYear?: number;
+  cgpa?: number | null;
+  resumeLink?: string | null;
+  placementStatus?: UpdateStudentBodyPlacementStatus;
+}
+
+export interface Company {
+  id: number;
+  name: string;
+  industry: string;
+  website?: string | null;
+  location?: string | null;
+  hrContactName?: string | null;
+  hrContactEmail?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCompanyBody {
+  name: string;
+  industry: string;
+  website?: string | null;
+  location?: string | null;
+  hrContactName?: string | null;
+  hrContactEmail?: string | null;
+}
+
+export interface UpdateCompanyBody {
+  name?: string;
+  industry?: string;
+  website?: string | null;
+  location?: string | null;
+  hrContactName?: string | null;
+  hrContactEmail?: string | null;
+}
+
+export type OpportunityType =
+  (typeof OpportunityType)[keyof typeof OpportunityType];
+
+export const OpportunityType = {
+  internship: "internship",
+  full_time: "full_time",
+} as const;
+
+export interface Opportunity {
+  id: number;
+  companyId: number;
+  roleTitle: string;
+  type: OpportunityType;
+  package?: string | null;
+  location?: string | null;
+  applicationDeadline?: string | null;
+  eligibilityCriteria?: string | null;
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OpportunityDetail = Opportunity & {
+  company: Company;
+};
+
+export type CreateOpportunityBodyType =
+  (typeof CreateOpportunityBodyType)[keyof typeof CreateOpportunityBodyType];
+
+export const CreateOpportunityBodyType = {
+  internship: "internship",
+  full_time: "full_time",
+} as const;
+
+export interface CreateOpportunityBody {
+  companyId: number;
+  roleTitle: string;
+  type: CreateOpportunityBodyType;
+  package?: string | null;
+  location?: string | null;
+  applicationDeadline?: string | null;
+  eligibilityCriteria?: string | null;
+  description?: string | null;
+}
+
+export type UpdateOpportunityBodyType =
+  (typeof UpdateOpportunityBodyType)[keyof typeof UpdateOpportunityBodyType];
+
+export const UpdateOpportunityBodyType = {
+  internship: "internship",
+  full_time: "full_time",
+} as const;
+
+export interface UpdateOpportunityBody {
+  companyId?: number;
+  roleTitle?: string;
+  type?: UpdateOpportunityBodyType;
+  package?: string | null;
+  location?: string | null;
+  applicationDeadline?: string | null;
+  eligibilityCriteria?: string | null;
+  description?: string | null;
+}
+
+export type ApplicationStatus =
+  (typeof ApplicationStatus)[keyof typeof ApplicationStatus];
+
+export const ApplicationStatus = {
+  applied: "applied",
+  shortlisted: "shortlisted",
+  interviewed: "interviewed",
+  selected: "selected",
+  rejected: "rejected",
+} as const;
+
+export interface Application {
+  id: number;
+  studentId: number;
+  opportunityId: number;
+  status: ApplicationStatus;
+  appliedAt: string;
+  notes?: string | null;
+  updatedAt: string;
+}
+
+export type ApplicationDetail = Application & {
+  student: Student;
+  opportunity: OpportunityDetail;
+};
+
+export type CreateApplicationBodyStatus =
+  (typeof CreateApplicationBodyStatus)[keyof typeof CreateApplicationBodyStatus];
+
+export const CreateApplicationBodyStatus = {
+  applied: "applied",
+  shortlisted: "shortlisted",
+  interviewed: "interviewed",
+  selected: "selected",
+  rejected: "rejected",
+} as const;
+
+export interface CreateApplicationBody {
+  studentId: number;
+  opportunityId: number;
+  status?: CreateApplicationBodyStatus;
+  notes?: string | null;
+}
+
+export type UpdateApplicationBodyStatus =
+  (typeof UpdateApplicationBodyStatus)[keyof typeof UpdateApplicationBodyStatus];
+
+export const UpdateApplicationBodyStatus = {
+  applied: "applied",
+  shortlisted: "shortlisted",
+  interviewed: "interviewed",
+  selected: "selected",
+  rejected: "rejected",
+} as const;
+
+export interface UpdateApplicationBody {
+  status?: UpdateApplicationBodyStatus;
+  notes?: string | null;
+}
+
+export type ListStudentsParams = {
+  /**
+   * Search by name, email or department
+   */
+  search?: string;
+  /**
+   * Filter by placement status
+   */
+  placementStatus?: ListStudentsPlacementStatus;
+  /**
+   * Filter by department
+   */
+  department?: string;
+};
+
+export type ListStudentsPlacementStatus =
+  (typeof ListStudentsPlacementStatus)[keyof typeof ListStudentsPlacementStatus];
+
+export const ListStudentsPlacementStatus = {
+  placed: "placed",
+  unplaced: "unplaced",
+  in_progress: "in_progress",
+} as const;
+
+export type ListCompaniesParams = {
+  /**
+   * Search by name or industry
+   */
+  search?: string;
+};
+
+export type ListOpportunitiesParams = {
+  /**
+   * Search by role title or company name
+   */
+  search?: string;
+  /**
+   * Filter by opportunity type
+   */
+  type?: ListOpportunitiesType;
+  /**
+   * Filter by company
+   */
+  companyId?: number;
+};
+
+export type ListOpportunitiesType =
+  (typeof ListOpportunitiesType)[keyof typeof ListOpportunitiesType];
+
+export const ListOpportunitiesType = {
+  internship: "internship",
+  full_time: "full_time",
+} as const;
+
+export type ListApplicationsParams = {
+  /**
+   * Filter by application status
+   */
+  status?: ListApplicationsStatus;
+  studentId?: number;
+  opportunityId?: number;
+};
+
+export type ListApplicationsStatus =
+  (typeof ListApplicationsStatus)[keyof typeof ListApplicationsStatus];
+
+export const ListApplicationsStatus = {
+  applied: "applied",
+  shortlisted: "shortlisted",
+  interviewed: "interviewed",
+  selected: "selected",
+  rejected: "rejected",
+} as const;
