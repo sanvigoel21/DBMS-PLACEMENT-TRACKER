@@ -9,10 +9,14 @@ router.get("/dashboard/stats", async (_req, res): Promise<void> => {
   const [placedStudents] = await db.select({ count: count() }).from(studentsTable).where(eq(studentsTable.placementStatus, "placed"));
   const [activeOpportunities] = await db.select({ count: count() }).from(opportunitiesTable);
   const [totalApplications] = await db.select({ count: count() }).from(applicationsTable);
-  const [internshipApps] = await db.select({ count: count() }).from(applicationsTable)
+  const [internshipApps] = await db
+    .select({ count: count() })
+    .from(applicationsTable)
     .innerJoin(opportunitiesTable, eq(applicationsTable.opportunityId, opportunitiesTable.id))
     .where(eq(opportunitiesTable.type, "internship"));
-  const [fullTimeApps] = await db.select({ count: count() }).from(applicationsTable)
+  const [fullTimeApps] = await db
+    .select({ count: count() })
+    .from(applicationsTable)
     .innerJoin(opportunitiesTable, eq(applicationsTable.opportunityId, opportunitiesTable.id))
     .where(eq(opportunitiesTable.type, "full_time"));
 
@@ -32,18 +36,15 @@ router.get("/dashboard/stats", async (_req, res): Promise<void> => {
 
 router.get("/dashboard/application-pipeline", async (_req, res): Promise<void> => {
   const pipeline = await db
-    .select({
-      status: applicationsTable.status,
-      count: count(),
-    })
+    .select({ status: applicationsTable.status, count: count() })
     .from(applicationsTable)
     .groupBy(applicationsTable.status);
 
-  res.json(pipeline.map(p => ({ status: p.status, count: Number(p.count) })));
+  res.json(pipeline.map((p) => ({ status: p.status, count: Number(p.count) })));
 });
 
 router.get("/dashboard/recent-applications", async (_req, res): Promise<void> => {
-  const apps = await db
+  const rows = await db
     .select({
       id: applicationsTable.id,
       studentId: applicationsTable.studentId,
@@ -53,20 +54,8 @@ router.get("/dashboard/recent-applications", async (_req, res): Promise<void> =>
       notes: applicationsTable.notes,
       updatedAt: applicationsTable.updatedAt,
       student: studentsTable,
-      opportunity: {
-        id: opportunitiesTable.id,
-        companyId: opportunitiesTable.companyId,
-        roleTitle: opportunitiesTable.roleTitle,
-        type: opportunitiesTable.type,
-        package: opportunitiesTable.package,
-        location: opportunitiesTable.location,
-        applicationDeadline: opportunitiesTable.applicationDeadline,
-        eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
-        description: opportunitiesTable.description,
-        createdAt: opportunitiesTable.createdAt,
-        updatedAt: opportunitiesTable.updatedAt,
-        company: companiesTable,
-      },
+      opportunity: opportunitiesTable,
+      company: companiesTable,
     })
     .from(applicationsTable)
     .innerJoin(studentsTable, eq(applicationsTable.studentId, studentsTable.id))
@@ -75,7 +64,17 @@ router.get("/dashboard/recent-applications", async (_req, res): Promise<void> =>
     .orderBy(sql`${applicationsTable.appliedAt} desc`)
     .limit(10);
 
-  res.json(apps);
+  res.json(rows.map((r) => ({
+    id: r.id,
+    studentId: r.studentId,
+    opportunityId: r.opportunityId,
+    status: r.status,
+    appliedAt: r.appliedAt,
+    notes: r.notes,
+    updatedAt: r.updatedAt,
+    student: r.student,
+    opportunity: { ...r.opportunity, company: r.company },
+  })));
 });
 
 export default router;

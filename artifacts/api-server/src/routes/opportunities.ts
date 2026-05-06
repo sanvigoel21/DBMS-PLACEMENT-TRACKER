@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, or } from "drizzle-orm";
+import { eq, ilike, or, and, SQL } from "drizzle-orm";
 import { db, opportunitiesTable, companiesTable } from "@workspace/db";
 import {
   ListOpportunitiesQueryParams,
@@ -12,6 +12,24 @@ import {
 
 const router: IRouter = Router();
 
+const dateToStr = (d: Date | string | null | undefined): string | null =>
+  d == null ? null : d instanceof Date ? d.toISOString().split("T")[0] : d;
+
+const flatSelect = {
+  id: opportunitiesTable.id,
+  companyId: opportunitiesTable.companyId,
+  roleTitle: opportunitiesTable.roleTitle,
+  type: opportunitiesTable.type,
+  package: opportunitiesTable.package,
+  location: opportunitiesTable.location,
+  applicationDeadline: opportunitiesTable.applicationDeadline,
+  eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
+  description: opportunitiesTable.description,
+  createdAt: opportunitiesTable.createdAt,
+  updatedAt: opportunitiesTable.updatedAt,
+  company: companiesTable,
+};
+
 router.get("/opportunities", async (req, res): Promise<void> => {
   const query = ListOpportunitiesQueryParams.safeParse(req.query);
   if (!query.success) {
@@ -19,45 +37,29 @@ router.get("/opportunities", async (req, res): Promise<void> => {
     return;
   }
 
-  let dbQuery = db
-    .select({
-      id: opportunitiesTable.id,
-      companyId: opportunitiesTable.companyId,
-      roleTitle: opportunitiesTable.roleTitle,
-      type: opportunitiesTable.type,
-      package: opportunitiesTable.package,
-      location: opportunitiesTable.location,
-      applicationDeadline: opportunitiesTable.applicationDeadline,
-      eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
-      description: opportunitiesTable.description,
-      createdAt: opportunitiesTable.createdAt,
-      updatedAt: opportunitiesTable.updatedAt,
-      company: companiesTable,
-    })
-    .from(opportunitiesTable)
-    .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id))
-    .$dynamic();
+  const conditions: SQL[] = [];
 
   if (query.data.search) {
     const search = `%${query.data.search}%`;
-    dbQuery = dbQuery.where(
-      or(
-        ilike(opportunitiesTable.roleTitle, search),
-        ilike(companiesTable.name, search),
-      )
-    ) as typeof dbQuery;
+    conditions.push(
+      or(ilike(opportunitiesTable.roleTitle, search), ilike(companiesTable.name, search)) as SQL
+    );
   }
-
   if (query.data.type) {
-    dbQuery = dbQuery.where(eq(opportunitiesTable.type, query.data.type as "internship" | "full_time")) as typeof dbQuery;
+    conditions.push(eq(opportunitiesTable.type, query.data.type as "internship" | "full_time"));
   }
-
   if (query.data.companyId) {
-    dbQuery = dbQuery.where(eq(opportunitiesTable.companyId, query.data.companyId)) as typeof dbQuery;
+    conditions.push(eq(opportunitiesTable.companyId, query.data.companyId));
   }
 
-  const opportunities = await dbQuery.orderBy(opportunitiesTable.createdAt);
-  res.json(opportunities);
+  const rows = await db
+    .select(flatSelect)
+    .from(opportunitiesTable)
+    .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(opportunitiesTable.createdAt);
+
+  res.json(rows);
 });
 
 router.post("/opportunities", async (req, res): Promise<void> => {
@@ -74,13 +76,18 @@ router.post("/opportunities", async (req, res): Promise<void> => {
     type: data.type as "internship" | "full_time",
     package: data.package ?? null,
     location: data.location ?? null,
-    applicationDeadline: data.applicationDeadline ?? null,
+    applicationDeadline: dateToStr(data.applicationDeadline as Date | undefined),
     eligibilityCriteria: data.eligibilityCriteria ?? null,
     description: data.description ?? null,
   }).returning();
 
-  const [company] = await db.select().from(companiesTable).where(eq(companiesTable.id, opp.companyId));
-  res.status(201).json({ ...opp, company });
+  const [withCompany] = await db
+    .select(flatSelect)
+    .from(opportunitiesTable)
+    .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id))
+    .where(eq(opportunitiesTable.id, opp.id));
+
+  res.status(201).json(withCompany);
 });
 
 router.get("/opportunities/:id", async (req, res): Promise<void> => {
@@ -91,20 +98,7 @@ router.get("/opportunities/:id", async (req, res): Promise<void> => {
   }
 
   const [opp] = await db
-    .select({
-      id: opportunitiesTable.id,
-      companyId: opportunitiesTable.companyId,
-      roleTitle: opportunitiesTable.roleTitle,
-      type: opportunitiesTable.type,
-      package: opportunitiesTable.package,
-      location: opportunitiesTable.location,
-      applicationDeadline: opportunitiesTable.applicationDeadline,
-      eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
-      description: opportunitiesTable.description,
-      createdAt: opportunitiesTable.createdAt,
-      updatedAt: opportunitiesTable.updatedAt,
-      company: companiesTable,
-    })
+    .select(flatSelect)
     .from(opportunitiesTable)
     .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id))
     .where(eq(opportunitiesTable.id, params.data.id));
@@ -137,18 +131,29 @@ router.put("/opportunities/:id", async (req, res): Promise<void> => {
   if (data.type !== undefined) updateData.type = data.type as "internship" | "full_time";
   if (data.package !== undefined) updateData.package = data.package ?? null;
   if (data.location !== undefined) updateData.location = data.location ?? null;
-  if (data.applicationDeadline !== undefined) updateData.applicationDeadline = data.applicationDeadline ?? null;
+  if (data.applicationDeadline !== undefined)
+    updateData.applicationDeadline = dateToStr(data.applicationDeadline as Date | undefined);
   if (data.eligibilityCriteria !== undefined) updateData.eligibilityCriteria = data.eligibilityCriteria ?? null;
   if (data.description !== undefined) updateData.description = data.description ?? null;
 
-  const [opp] = await db.update(opportunitiesTable).set(updateData).where(eq(opportunitiesTable.id, params.data.id)).returning();
+  const [opp] = await db
+    .update(opportunitiesTable)
+    .set(updateData)
+    .where(eq(opportunitiesTable.id, params.data.id))
+    .returning();
+
   if (!opp) {
     res.status(404).json({ error: "Opportunity not found" });
     return;
   }
 
-  const [company] = await db.select().from(companiesTable).where(eq(companiesTable.id, opp.companyId));
-  res.json({ ...opp, company });
+  const [withCompany] = await db
+    .select(flatSelect)
+    .from(opportunitiesTable)
+    .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id))
+    .where(eq(opportunitiesTable.id, opp.id));
+
+  res.json(withCompany);
 });
 
 router.delete("/opportunities/:id", async (req, res): Promise<void> => {

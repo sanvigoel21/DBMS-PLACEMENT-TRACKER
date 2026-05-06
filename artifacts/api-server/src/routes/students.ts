@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, or } from "drizzle-orm";
+import { eq, ilike, or, and, SQL } from "drizzle-orm";
 import { db, studentsTable, applicationsTable, opportunitiesTable, companiesTable } from "@workspace/db";
 import {
   ListStudentsQueryParams,
@@ -13,6 +13,37 @@ import {
 
 const router: IRouter = Router();
 
+const appFlatSelect = {
+  id: applicationsTable.id,
+  studentId: applicationsTable.studentId,
+  opportunityId: applicationsTable.opportunityId,
+  status: applicationsTable.status,
+  appliedAt: applicationsTable.appliedAt,
+  notes: applicationsTable.notes,
+  updatedAt: applicationsTable.updatedAt,
+  student: studentsTable,
+  opportunity: opportunitiesTable,
+  company: companiesTable,
+};
+
+const reshapeApp = (row: typeof appFlatSelect & {
+  id: number; studentId: number; opportunityId: number; status: string;
+  appliedAt: Date; notes: string | null; updatedAt: Date;
+  student: typeof studentsTable.$inferSelect;
+  opportunity: typeof opportunitiesTable.$inferSelect;
+  company: typeof companiesTable.$inferSelect;
+}) => ({
+  id: row.id,
+  studentId: row.studentId,
+  opportunityId: row.opportunityId,
+  status: row.status,
+  appliedAt: row.appliedAt,
+  notes: row.notes,
+  updatedAt: row.updatedAt,
+  student: row.student,
+  opportunity: { ...row.opportunity, company: row.company },
+});
+
 router.get("/students", async (req, res): Promise<void> => {
   const query = ListStudentsQueryParams.safeParse(req.query);
   if (!query.success) {
@@ -20,28 +51,31 @@ router.get("/students", async (req, res): Promise<void> => {
     return;
   }
 
-  let dbQuery = db.select().from(studentsTable).$dynamic();
+  const conditions: SQL[] = [];
 
   if (query.data.search) {
     const search = `%${query.data.search}%`;
-    dbQuery = dbQuery.where(
+    conditions.push(
       or(
         ilike(studentsTable.name, search),
         ilike(studentsTable.email, search),
         ilike(studentsTable.department, search),
-      )
-    ) as typeof dbQuery;
+      ) as SQL
+    );
   }
-
   if (query.data.placementStatus) {
-    dbQuery = dbQuery.where(eq(studentsTable.placementStatus, query.data.placementStatus as "placed" | "unplaced" | "in_progress")) as typeof dbQuery;
+    conditions.push(eq(studentsTable.placementStatus, query.data.placementStatus as "placed" | "unplaced" | "in_progress"));
   }
-
   if (query.data.department) {
-    dbQuery = dbQuery.where(ilike(studentsTable.department, `%${query.data.department}%`)) as typeof dbQuery;
+    conditions.push(ilike(studentsTable.department, `%${query.data.department}%`));
   }
 
-  const students = await dbQuery.orderBy(studentsTable.createdAt);
+  const students = await db
+    .select()
+    .from(studentsTable)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(studentsTable.createdAt);
+
   res.json(students);
 });
 
@@ -141,31 +175,8 @@ router.get("/students/:id/applications", async (req, res): Promise<void> => {
     return;
   }
 
-  const apps = await db
-    .select({
-      id: applicationsTable.id,
-      studentId: applicationsTable.studentId,
-      opportunityId: applicationsTable.opportunityId,
-      status: applicationsTable.status,
-      appliedAt: applicationsTable.appliedAt,
-      notes: applicationsTable.notes,
-      updatedAt: applicationsTable.updatedAt,
-      student: studentsTable,
-      opportunity: {
-        id: opportunitiesTable.id,
-        companyId: opportunitiesTable.companyId,
-        roleTitle: opportunitiesTable.roleTitle,
-        type: opportunitiesTable.type,
-        package: opportunitiesTable.package,
-        location: opportunitiesTable.location,
-        applicationDeadline: opportunitiesTable.applicationDeadline,
-        eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
-        description: opportunitiesTable.description,
-        createdAt: opportunitiesTable.createdAt,
-        updatedAt: opportunitiesTable.updatedAt,
-        company: companiesTable,
-      },
-    })
+  const rows = await db
+    .select(appFlatSelect)
     .from(applicationsTable)
     .innerJoin(studentsTable, eq(applicationsTable.studentId, studentsTable.id))
     .innerJoin(opportunitiesTable, eq(applicationsTable.opportunityId, opportunitiesTable.id))
@@ -173,7 +184,17 @@ router.get("/students/:id/applications", async (req, res): Promise<void> => {
     .where(eq(applicationsTable.studentId, params.data.id))
     .orderBy(applicationsTable.appliedAt);
 
-  res.json(apps);
+  res.json(rows.map((r) => ({
+    id: r.id,
+    studentId: r.studentId,
+    opportunityId: r.opportunityId,
+    status: r.status,
+    appliedAt: r.appliedAt,
+    notes: r.notes,
+    updatedAt: r.updatedAt,
+    student: r.student,
+    opportunity: { ...r.opportunity, company: r.company },
+  })));
 });
 
 export default router;

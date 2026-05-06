@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, or } from "drizzle-orm";
+import { eq, ilike, or, and, SQL } from "drizzle-orm";
 import { db, companiesTable, opportunitiesTable } from "@workspace/db";
 import {
   ListCompaniesQueryParams,
@@ -13,6 +13,21 @@ import {
 
 const router: IRouter = Router();
 
+const oppWithCompanySelect = {
+  id: opportunitiesTable.id,
+  companyId: opportunitiesTable.companyId,
+  roleTitle: opportunitiesTable.roleTitle,
+  type: opportunitiesTable.type,
+  package: opportunitiesTable.package,
+  location: opportunitiesTable.location,
+  applicationDeadline: opportunitiesTable.applicationDeadline,
+  eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
+  description: opportunitiesTable.description,
+  createdAt: opportunitiesTable.createdAt,
+  updatedAt: opportunitiesTable.updatedAt,
+  company: companiesTable,
+};
+
 router.get("/companies", async (req, res): Promise<void> => {
   const query = ListCompaniesQueryParams.safeParse(req.query);
   if (!query.success) {
@@ -20,19 +35,20 @@ router.get("/companies", async (req, res): Promise<void> => {
     return;
   }
 
-  let dbQuery = db.select().from(companiesTable).$dynamic();
-
+  const conditions: SQL[] = [];
   if (query.data.search) {
     const search = `%${query.data.search}%`;
-    dbQuery = dbQuery.where(
-      or(
-        ilike(companiesTable.name, search),
-        ilike(companiesTable.industry, search),
-      )
-    ) as typeof dbQuery;
+    conditions.push(
+      or(ilike(companiesTable.name, search), ilike(companiesTable.industry, search)) as SQL
+    );
   }
 
-  const companies = await dbQuery.orderBy(companiesTable.name);
+  const companies = await db
+    .select()
+    .from(companiesTable)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(companiesTable.name);
+
   res.json(companies);
 });
 
@@ -126,27 +142,14 @@ router.get("/companies/:id/opportunities", async (req, res): Promise<void> => {
     return;
   }
 
-  const opportunities = await db
-    .select({
-      id: opportunitiesTable.id,
-      companyId: opportunitiesTable.companyId,
-      roleTitle: opportunitiesTable.roleTitle,
-      type: opportunitiesTable.type,
-      package: opportunitiesTable.package,
-      location: opportunitiesTable.location,
-      applicationDeadline: opportunitiesTable.applicationDeadline,
-      eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
-      description: opportunitiesTable.description,
-      createdAt: opportunitiesTable.createdAt,
-      updatedAt: opportunitiesTable.updatedAt,
-      company: companiesTable,
-    })
+  const rows = await db
+    .select(oppWithCompanySelect)
     .from(opportunitiesTable)
     .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id))
     .where(eq(opportunitiesTable.companyId, params.data.id))
     .orderBy(opportunitiesTable.createdAt);
 
-  res.json(opportunities);
+  res.json(rows);
 });
 
 export default router;

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and, SQL } from "drizzle-orm";
 import { db, applicationsTable, studentsTable, opportunitiesTable, companiesTable } from "@workspace/db";
 import {
   ListApplicationsQueryParams,
@@ -12,29 +12,51 @@ import {
 
 const router: IRouter = Router();
 
-const buildApplicationDetail = async (app: typeof applicationsTable.$inferSelect) => {
-  const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, app.studentId));
-  const [opp] = await db
-    .select({
-      id: opportunitiesTable.id,
-      companyId: opportunitiesTable.companyId,
-      roleTitle: opportunitiesTable.roleTitle,
-      type: opportunitiesTable.type,
-      package: opportunitiesTable.package,
-      location: opportunitiesTable.location,
-      applicationDeadline: opportunitiesTable.applicationDeadline,
-      eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
-      description: opportunitiesTable.description,
-      createdAt: opportunitiesTable.createdAt,
-      updatedAt: opportunitiesTable.updatedAt,
-      company: companiesTable,
-    })
-    .from(opportunitiesTable)
-    .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id))
-    .where(eq(opportunitiesTable.id, app.opportunityId));
-
-  return { ...app, student, opportunity: opp };
+const flatSelect = {
+  id: applicationsTable.id,
+  studentId: applicationsTable.studentId,
+  opportunityId: applicationsTable.opportunityId,
+  status: applicationsTable.status,
+  appliedAt: applicationsTable.appliedAt,
+  notes: applicationsTable.notes,
+  updatedAt: applicationsTable.updatedAt,
+  student: studentsTable,
+  opportunity: opportunitiesTable,
+  company: companiesTable,
 };
+
+type FlatRow = {
+  id: number;
+  studentId: number;
+  opportunityId: number;
+  status: string;
+  appliedAt: Date;
+  notes: string | null;
+  updatedAt: Date;
+  student: typeof studentsTable.$inferSelect;
+  opportunity: typeof opportunitiesTable.$inferSelect;
+  company: typeof companiesTable.$inferSelect;
+};
+
+const reshape = (row: FlatRow) => ({
+  id: row.id,
+  studentId: row.studentId,
+  opportunityId: row.opportunityId,
+  status: row.status,
+  appliedAt: row.appliedAt,
+  notes: row.notes,
+  updatedAt: row.updatedAt,
+  student: row.student,
+  opportunity: { ...row.opportunity, company: row.company },
+});
+
+const baseQuery = () =>
+  db
+    .select(flatSelect)
+    .from(applicationsTable)
+    .innerJoin(studentsTable, eq(applicationsTable.studentId, studentsTable.id))
+    .innerJoin(opportunitiesTable, eq(applicationsTable.opportunityId, opportunitiesTable.id))
+    .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id));
 
 router.get("/applications", async (req, res): Promise<void> => {
   const query = ListApplicationsQueryParams.safeParse(req.query);
@@ -43,51 +65,22 @@ router.get("/applications", async (req, res): Promise<void> => {
     return;
   }
 
-  let dbQuery = db
-    .select({
-      id: applicationsTable.id,
-      studentId: applicationsTable.studentId,
-      opportunityId: applicationsTable.opportunityId,
-      status: applicationsTable.status,
-      appliedAt: applicationsTable.appliedAt,
-      notes: applicationsTable.notes,
-      updatedAt: applicationsTable.updatedAt,
-      student: studentsTable,
-      opportunity: {
-        id: opportunitiesTable.id,
-        companyId: opportunitiesTable.companyId,
-        roleTitle: opportunitiesTable.roleTitle,
-        type: opportunitiesTable.type,
-        package: opportunitiesTable.package,
-        location: opportunitiesTable.location,
-        applicationDeadline: opportunitiesTable.applicationDeadline,
-        eligibilityCriteria: opportunitiesTable.eligibilityCriteria,
-        description: opportunitiesTable.description,
-        createdAt: opportunitiesTable.createdAt,
-        updatedAt: opportunitiesTable.updatedAt,
-        company: companiesTable,
-      },
-    })
-    .from(applicationsTable)
-    .innerJoin(studentsTable, eq(applicationsTable.studentId, studentsTable.id))
-    .innerJoin(opportunitiesTable, eq(applicationsTable.opportunityId, opportunitiesTable.id))
-    .innerJoin(companiesTable, eq(opportunitiesTable.companyId, companiesTable.id))
-    .$dynamic();
-
+  const conditions: SQL[] = [];
   if (query.data.status) {
-    dbQuery = dbQuery.where(eq(applicationsTable.status, query.data.status as "applied" | "shortlisted" | "interviewed" | "selected" | "rejected")) as typeof dbQuery;
+    conditions.push(eq(applicationsTable.status, query.data.status as "applied" | "shortlisted" | "interviewed" | "selected" | "rejected"));
   }
-
   if (query.data.studentId) {
-    dbQuery = dbQuery.where(eq(applicationsTable.studentId, query.data.studentId)) as typeof dbQuery;
+    conditions.push(eq(applicationsTable.studentId, query.data.studentId));
   }
-
   if (query.data.opportunityId) {
-    dbQuery = dbQuery.where(eq(applicationsTable.opportunityId, query.data.opportunityId)) as typeof dbQuery;
+    conditions.push(eq(applicationsTable.opportunityId, query.data.opportunityId));
   }
 
-  const apps = await dbQuery.orderBy(applicationsTable.appliedAt);
-  res.json(apps);
+  const rows = await baseQuery()
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(applicationsTable.appliedAt);
+
+  res.json(rows.map(reshape));
 });
 
 router.post("/applications", async (req, res): Promise<void> => {
@@ -105,8 +98,8 @@ router.post("/applications", async (req, res): Promise<void> => {
     notes: data.notes ?? null,
   }).returning();
 
-  const detail = await buildApplicationDetail(app);
-  res.status(201).json(detail);
+  const [row] = await baseQuery().where(eq(applicationsTable.id, app.id));
+  res.status(201).json(reshape(row));
 });
 
 router.get("/applications/:id", async (req, res): Promise<void> => {
@@ -116,14 +109,13 @@ router.get("/applications/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [app] = await db.select().from(applicationsTable).where(eq(applicationsTable.id, params.data.id));
-  if (!app) {
+  const [row] = await baseQuery().where(eq(applicationsTable.id, params.data.id));
+  if (!row) {
     res.status(404).json({ error: "Application not found" });
     return;
   }
 
-  const detail = await buildApplicationDetail(app);
-  res.json(detail);
+  res.json(reshape(row));
 });
 
 router.put("/applications/:id", async (req, res): Promise<void> => {
@@ -144,14 +136,19 @@ router.put("/applications/:id", async (req, res): Promise<void> => {
   if (data.status !== undefined) updateData.status = data.status as "applied" | "shortlisted" | "interviewed" | "selected" | "rejected";
   if (data.notes !== undefined) updateData.notes = data.notes ?? null;
 
-  const [app] = await db.update(applicationsTable).set(updateData).where(eq(applicationsTable.id, params.data.id)).returning();
+  const [app] = await db
+    .update(applicationsTable)
+    .set(updateData)
+    .where(eq(applicationsTable.id, params.data.id))
+    .returning();
+
   if (!app) {
     res.status(404).json({ error: "Application not found" });
     return;
   }
 
-  const detail = await buildApplicationDetail(app);
-  res.json(detail);
+  const [row] = await baseQuery().where(eq(applicationsTable.id, app.id));
+  res.json(reshape(row));
 });
 
 router.delete("/applications/:id", async (req, res): Promise<void> => {
